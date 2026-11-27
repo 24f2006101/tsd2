@@ -24,6 +24,12 @@ async def handle_classification(request: Request):
             content={"error": "Request body must be valid JSON."}
         )
 
+    if not isinstance(payload, dict):
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Request body must be a JSON object."}
+        )
+
     profile = payload.get("profile")
     batch_id = payload.get("batchId")
     cases = payload.get("cases", [])
@@ -50,28 +56,29 @@ async def handle_classification(request: Request):
     seen_ids = set()
 
     for case in cases:
-        if not isinstance(case, dict):
+        try:
+            if not isinstance(case, dict):
+                raise ValueError("Each case must be an object.")
+
+            case_id = case.get("caseId")
+
+            if not isinstance(case_id, str) or not case_id:
+                raise ValueError("Missing or invalid caseId.")
+
+            if case_id in seen_ids:
+                raise ValueError(f"Duplicate caseId: {case_id}")
+
+            seen_ids.add(case_id)
+            results.append(classify_case(case))
+
+        except Exception as error:
             return JSONResponse(
                 status_code=400,
-                content={"error": "Each case must be an object."}
+                content={
+                    "error": f"Invalid case: {error}",
+                    "caseId": case.get("caseId") if isinstance(case, dict) else None
+                }
             )
-
-        case_id = case.get("caseId")
-
-        if not isinstance(case_id, str) or not case_id:
-            return JSONResponse(
-                status_code=400,
-                content={"error": "Missing or invalid caseId."}
-            )
-
-        if case_id in seen_ids:
-            return JSONResponse(
-                status_code=400,
-                content={"error": f"Duplicate caseId: {case_id}"}
-            )
-
-        seen_ids.add(case_id)
-        results.append(classify_case(case))
 
     return {
         "profile": "agent-harness-2026-09",
