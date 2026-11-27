@@ -11,12 +11,11 @@ async def root():
     return {
         "status": "ok",
         "profile": "agent-harness-2026-09",
-        "usage": "POST JSON to /classify"
+        "usage": "POST JSON to / or /classify"
     }
 
 
-@app.post("/classify")
-async def classify(request: Request):
+async def handle_classification(request: Request):
     try:
         payload = await request.json()
     except Exception:
@@ -79,3 +78,13 @@ async def classify(request: Request):
         "batchId": batch_id,
         "results": results
     }
+
+
+@app.post("/")
+async def classify_root(request: Request):
+    return await handle_classification(request)
+
+
+@app.post("/classify")
+async def classify(request: Request):
+    return await handle_classification(request)
